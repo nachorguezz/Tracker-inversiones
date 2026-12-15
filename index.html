@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tracker Nextil, Amper, Cobas y MyInvestor Value</title>
+<style>
+  body{font-family:system-ui,sans-serif;margin:0;background:#0f1419;color:#e8eef4}
+  main{max-width:880px;margin:0 auto;padding:20px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+  .card{background:#1a222c;border-radius:14px;padding:16px}
+  .price{font-size:1.7rem;font-weight:700}
+  .muted{color:#93a5b5;font-size:.85rem}
+  .up{color:#3fb97f}.down{color:#e05d5d}
+  label{display:block;font-size:.8rem;color:#93a5b5;margin-top:10px}
+  input{width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #33404e;background:#0f1419;color:inherit}
+  svg{width:100%;height:48px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Tracker de inversiones</h1>
+  <p class="muted" id="generated">Cargando…</p>
+  <div class="grid" id="grid"></div>
+  <h2 id="total"></h2>
+  <p class="muted">Tus cantidades y precio medio se guardan solo en este navegador.
+  Los fondos muestran siempre la fecha de su valor liquidativo, que puede ir atrasado.</p>
+</main>
+<script>
+const fmt = (n, d=2) => n.toLocaleString('es-ES', {minimumFractionDigits:d, maximumFractionDigits:d});
+const store = JSON.parse(localStorage.getItem('posiciones') || '{}');
+
+function sparkline(history) {
+  if (!history || history.length < 2) return '';
+  const values = history.map(p => p.close);
+  const min = Math.min(...values), max = Math.max(...values), span = (max - min) || 1;
+  const points = values.map((v, i) =>
+    `${(i / (values.length - 1)) * 100},${44 - ((v - min) / span) * 40}`).join(' ');
+  return `<svg viewBox="0 0 100 48" preserveAspectRatio="none" aria-hidden="true">
+    <polyline points="${points}" fill="none" stroke="#4da3ff" stroke-width="2"/></svg>`;
+}
+
+async function load() {
+  const data = await (await fetch('data/latest.json')).json();
+  document.getElementById('generated').textContent =
+    'Datos generados el ' + new Date(data.generated_at).toLocaleString('es-ES');
+  let total = 0, invested = 0;
+  document.getElementById('grid').innerHTML = data.holdings.map(h => {
+    const pos = store[h.id] || {};
+    const qty = parseFloat(pos.qty) || 0, avg = parseFloat(pos.avg) || 0;
+    const value = qty * h.price, pnl = avg ? value - qty * avg : null;
+    total += value; invested += qty * avg;
+    const change = h.change_pct == null ? '' :
+      `<span class="${h.change_pct >= 0 ? 'up' : 'down'}">${h.change_pct >= 0 ? '+' : ''}${fmt(h.change_pct)} %</span>`;
+    return `<section class="card">
+      <h3>${h.name}</h3>
+      <div class="muted">${h.ticker || h.isin} · ${h.kind === 'fund' ? 'VL del' : 'precio del'} ${h.as_of}</div>
+      <div class="price">${fmt(h.price, h.price < 10 ? 3 : 2)} € ${change}</div>
+      ${sparkline(h.history)}
+      <label>Acciones / participaciones
+        <input type="number" step="any" min="0" data-id="${h.id}" data-field="qty" value="${pos.qty ?? ''}"></label>
+      <label>Precio medio (€)
+        <input type="number" step="any" min="0" data-id="${h.id}" data-field="avg" value="${pos.avg ?? ''}"></label>
+      ${qty ? `<p>Valor: <strong>${fmt(value)} €</strong>${pnl != null ?
+        ` · <span class="${pnl >= 0 ? 'up' : 'down'}">${pnl >= 0 ? '+' : ''}${fmt(pnl)} €</span>` : ''}</p>` : ''}
+    </section>`;
+  }).join('');
+  document.getElementById('total').textContent = total
+    ? `Total: ${fmt(total)} €${invested ? ` (${total - invested >= 0 ? '+' : ''}${fmt(total - invested)} €)` : ''}` : '';
+  document.querySelectorAll('input').forEach(input => input.addEventListener('change', () => {
+    store[input.dataset.id] = {...store[input.dataset.id], [input.dataset.field]: input.value};
+    localStorage.setItem('posiciones', JSON.stringify(store));
+    load();
+  }));
+}
+load();
+</script>
+</body>
+</html>
