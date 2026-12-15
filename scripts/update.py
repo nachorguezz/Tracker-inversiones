@@ -50,7 +50,7 @@ def fund_holdings():
     funds = json.loads((ROOT / "data" / "funds.json").read_text(encoding="utf-8"))
     return [{"id": fid, "name": f["name"], "kind": "fund", "isin": f["isin"],
              "price": f["nav"], "currency": "EUR", "as_of": f["nav_date"],
-             "change_pct": f.get("change_pct"), "history": []}
+             "change_pct": f.get("change_pct"), "history": f.get("history", [])}
             for fid, f in funds.items()]
 
 
