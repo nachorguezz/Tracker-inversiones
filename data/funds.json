@@ -1,1 +1,38 @@
-{"cobas-internacional-d":{"change_pct":0.14,"isin":"ES0119199018","name":"Cobas Internacional clase D (referencia)","nav":300.92,"nav_date":"2026-12-10","source":"Morningstar / Rankia MyPortfolio, por ISIN"},"myinvestor-value-c":{"change_pct":null,"isin":"ES0165243025","name":"MyInvestor Value clase C","nav":1.2902,"nav_date":"2026-12-11","source":"Andbank Wealth Management, por ISIN"}}
+{
+  "cobas-internacional-d": {
+    "change_pct": 0.14,
+    "isin": "ES0119199018",
+    "name": "Cobas Internacional clase D (referencia)",
+    "nav": 300.92,
+    "nav_date": "2026-12-10",
+    "source": "Morningstar / Rankia MyPortfolio, por ISIN",
+    "history": [
+      {
+        "date": "2026-11-30",
+        "close": 299.18
+      },
+      {
+        "date": "2026-12-10",
+        "close": 300.92
+      }
+    ]
+  },
+  "myinvestor-value-c": {
+    "change_pct": null,
+    "isin": "ES0165243025",
+    "name": "MyInvestor Value clase C",
+    "nav": 1.2902,
+    "nav_date": "2026-12-11",
+    "source": "Andbank Wealth Management, por ISIN",
+    "history": [
+      {
+        "date": "2026-12-10",
+        "close": 1.287
+      },
+      {
+        "date": "2026-12-11",
+        "close": 1.2902
+      }
+    ]
+  }
+}
