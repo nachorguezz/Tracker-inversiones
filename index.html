@@ -13,58 +13,120 @@
 <meta name="theme-color" content="#0f1419">
 <style>
   body{font-family:system-ui,sans-serif;margin:0;background:#0f1419;color:#e8eef4}
-  main{max-width:880px;margin:0 auto;padding:20px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+  main{max-width:920px;margin:0 auto;padding:20px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
   .card{background:#1a222c;border-radius:14px;padding:16px}
   .price{font-size:1.7rem;font-weight:700}
   .muted{color:#93a5b5;font-size:.85rem}
   .up{color:#3fb97f}.down{color:#e05d5d}
   label{display:block;font-size:.8rem;color:#93a5b5;margin-top:10px}
   input{width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #33404e;background:#0f1419;color:inherit}
-  svg{width:100%;height:48px}
+  button{background:#223041;color:#e8eef4;border:1px solid #33404e;border-radius:999px;padding:8px 16px;font-size:.95rem}
+  button.active{background:#4da3ff;color:#08111c;border-color:#4da3ff;font-weight:700}
+  .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}
+  svg.chart{width:100%;height:140px;display:block;margin-top:8px}
+  svg.compare{width:100%;height:190px;display:block}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.85rem;margin-top:6px}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
 </style>
 </head>
 <body>
 <main>
   <h1>Tracker de inversiones</h1>
   <p class="muted" id="generated">Cargando…</p>
-  <p><button id="refresh" type="button">Actualizar</button></p>
+  <div class="toolbar">
+    <button id="refresh" type="button">Actualizar</button>
+    <button type="button" data-days="30" class="range active">1 mes</button>
+    <button type="button" data-days="90" class="range">3 meses</button>
+  </div>
+  <section class="card" style="margin-bottom:14px">
+    <h3>Evolución comparada (%)</h3>
+    <div id="compare"></div>
+    <div class="legend" id="legend"></div>
+  </section>
   <div class="grid" id="grid"></div>
   <h2 id="total"></h2>
   <p class="muted">Tus cantidades y precio medio se guardan solo en este navegador.
-  Los fondos muestran siempre la fecha de su valor liquidativo, que puede ir atrasado.</p>
+  Los fondos muestran siempre la fecha de su valor liquidativo, que puede ir atrasado;
+  su histórico puede ser escaso hasta acumular más valores fechados.</p>
 </main>
 <script>
 const fmt = (n, d=2) => n.toLocaleString('es-ES', {minimumFractionDigits:d, maximumFractionDigits:d});
 const store = JSON.parse(localStorage.getItem('posiciones') || '{}');
+const COLORS = ['#4da3ff', '#3fb97f', '#f2b04d', '#c792ea'];
+let DAYS = 30, DATA = null;
 
-function sparkline(history) {
-  if (!history || history.length < 2) return '';
-  const values = history.map(p => p.close);
-  const min = Math.min(...values), max = Math.max(...values), span = (max - min) || 1;
-  const points = values.map((v, i) =>
-    `${(i / (values.length - 1)) * 100},${44 - ((v - min) / span) * 40}`).join(' ');
-  return `<svg viewBox="0 0 100 48" preserveAspectRatio="none" aria-hidden="true">
-    <polyline points="${points}" fill="none" stroke="#4da3ff" stroke-width="2"/></svg>`;
+function sliceHistory(h) {
+  const hist = h.history || [];
+  if (!hist.length) return hist;
+  const last = new Date(hist[hist.length - 1].date);
+  const from = new Date(last); from.setDate(from.getDate() - DAYS);
+  const out = hist.filter(p => new Date(p.date) >= from);
+  return out.length ? out : hist.slice(-2);
 }
-
-async function load() {
-  const data = await (await fetch('data/latest.json', {cache: 'no-store'})).json();
+function periodChange(hist) {
+  if (hist.length < 2) return null;
+  return (hist[hist.length - 1].close / hist[0].close - 1) * 100;
+}
+function lineChart(series, height) {
+  // series: [{color, points:[{date, value}]}] value already in chart units
+  const all = series.flatMap(s => s.points.map(p => p.value));
+  if (all.length < 2) return '<p class="muted">Histórico insuficiente todavía.</p>';
+  let min = Math.min(...all), max = Math.max(...all);
+  const pad = (max - min) * 0.08 || 1; min -= pad; max += pad;
+  const dates = series.flatMap(s => s.points.map(p => p.date)).sort();
+  const t0 = new Date(dates[0]).getTime(), t1 = new Date(dates[dates.length - 1]).getTime();
+  const X = d => t1 === t0 ? 50 : 4 + (new Date(d).getTime() - t0) / (t1 - t0) * 92;
+  const Y = v => 6 + (1 - (v - min) / (max - min)) * 78;
+  const lines = series.map(s => {
+    const pts = s.points.map(p => `${X(p.date).toFixed(1)},${Y(p.value).toFixed(1)}`).join(' ');
+    const last = s.points[s.points.length - 1];
+    return `<polyline points="${pts}" fill="none" stroke="${s.color}" stroke-width="2" vector-effect="non-scaling-stroke"/>
+      <circle cx="${X(last.date)}" cy="${Y(last.value)}" r="2.2" fill="${s.color}"/>`;
+  }).join('');
+  return `<svg class="${height > 150 ? 'compare' : 'chart'}" viewBox="0 0 100 92" preserveAspectRatio="none" aria-hidden="true">
+    <line x1="4" y1="84" x2="96" y2="84" stroke="#33404e" stroke-width="0.5"/>
+    ${lines}
+    <text x="4" y="91" fill="#93a5b5" font-size="4">${dates[0]}</text>
+    <text x="96" y="91" fill="#93a5b5" font-size="4" text-anchor="end">${dates[dates.length - 1]}</text>
+  </svg>`;
+}
+function render() {
+  const data = DATA;
   document.getElementById('generated').textContent =
     'Datos generados el ' + new Date(data.generated_at).toLocaleString('es-ES');
+  // Comparada en % desde el inicio del periodo
+  const series = [], legend = [];
+  data.holdings.forEach((h, i) => {
+    const hist = sliceHistory(h);
+    if (hist.length < 2) return;
+    const base = hist[0].close;
+    series.push({color: COLORS[i % 4], points: hist.map(p => ({date: p.date, value: (p.close / base - 1) * 100}))});
+    const ch = periodChange(hist);
+    legend.push(`<span><span class="dot" style="background:${COLORS[i % 4]}"></span>${h.name.split(' clase')[0]} <span class="${ch >= 0 ? 'up' : 'down'}">${ch >= 0 ? '+' : ''}${fmt(ch)} %</span></span>`);
+  });
+  document.getElementById('compare').innerHTML = lineChart(series, 190);
+  document.getElementById('legend').innerHTML = legend.join('');
   let total = 0, invested = 0;
-  document.getElementById('grid').innerHTML = data.holdings.map(h => {
+  document.getElementById('grid').innerHTML = data.holdings.map((h, i) => {
     const pos = store[h.id] || {};
     const qty = parseFloat(pos.qty) || 0, avg = parseFloat(pos.avg) || 0;
     const value = qty * h.price, pnl = avg ? value - qty * avg : null;
     total += value; invested += qty * avg;
+    const hist = sliceHistory(h), ch = periodChange(hist);
+    const closes = hist.map(p => p.close);
+    const stats = hist.length > 1
+      ? `<div class="muted">Periodo: <span class="${ch >= 0 ? 'up' : 'down'}">${ch >= 0 ? '+' : ''}${fmt(ch)} %</span>
+         · mín ${fmt(Math.min(...closes), h.price < 10 ? 3 : 2)} € · máx ${fmt(Math.max(...closes), h.price < 10 ? 3 : 2)} €</div>`
+      : '<div class="muted">Histórico escaso: se irá formando con valores fechados.</div>';
     const change = h.change_pct == null ? '' :
       `<span class="${h.change_pct >= 0 ? 'up' : 'down'}">${h.change_pct >= 0 ? '+' : ''}${fmt(h.change_pct)} %</span>`;
     return `<section class="card">
-      <h3>${h.name}</h3>
+      <h3><span class="dot" style="background:${COLORS[i % 4]}"></span>${h.name}</h3>
       <div class="muted">${h.ticker || h.isin} · ${h.kind === 'fund' ? 'VL del' : 'precio del'} ${h.as_of}</div>
       <div class="price">${fmt(h.price, h.price < 10 ? 3 : 2)} € ${change}</div>
-      ${sparkline(h.history)}
+      ${lineChart([{color: COLORS[i % 4], points: hist.map(p => ({date: p.date, value: p.close}))}], 140)}
+      ${stats}
       <label>Acciones / participaciones
         <input type="number" step="any" min="0" data-id="${h.id}" data-field="qty" value="${pos.qty ?? ''}"></label>
       <label>Precio medio (€)
@@ -78,10 +140,19 @@ async function load() {
   document.querySelectorAll('input').forEach(input => input.addEventListener('change', () => {
     store[input.dataset.id] = {...store[input.dataset.id], [input.dataset.field]: input.value};
     localStorage.setItem('posiciones', JSON.stringify(store));
-    load();
+    render();
   }));
 }
+async function load() {
+  DATA = await (await fetch('data/latest.json', {cache: 'no-store'})).json();
+  render();
+}
 document.getElementById('refresh').addEventListener('click', load);
+document.querySelectorAll('.range').forEach(btn => btn.addEventListener('click', () => {
+  DAYS = parseInt(btn.dataset.days, 10);
+  document.querySelectorAll('.range').forEach(b => b.classList.toggle('active', b === btn));
+  if (DATA) render();
+}));
 load();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
