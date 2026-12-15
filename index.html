@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tracker Nextil, Amper, Cobas y MyInvestor Value</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tracker">
+<meta name="theme-color" content="#0f1419">
 <style>
   body{font-family:system-ui,sans-serif;margin:0;background:#0f1419;color:#e8eef4}
   main{max-width:880px;margin:0 auto;padding:20px}
@@ -76,6 +83,7 @@ async function load() {
 }
 document.getElementById('refresh').addEventListener('click', load);
 load();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
 </body>
 </html>
