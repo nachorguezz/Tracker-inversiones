@@ -21,6 +21,7 @@
 <main>
   <h1>Tracker de inversiones</h1>
   <p class="muted" id="generated">Cargando…</p>
+  <p><button id="refresh" type="button">Actualizar</button></p>
   <div class="grid" id="grid"></div>
   <h2 id="total"></h2>
   <p class="muted">Tus cantidades y precio medio se guardan solo en este navegador.
@@ -41,7 +42,7 @@ function sparkline(history) {
 }
 
 async function load() {
-  const data = await (await fetch('data/latest.json')).json();
+  const data = await (await fetch('data/latest.json', {cache: 'no-store'})).json();
   document.getElementById('generated').textContent =
     'Datos generados el ' + new Date(data.generated_at).toLocaleString('es-ES');
   let total = 0, invested = 0;
@@ -73,6 +74,7 @@ async function load() {
     load();
   }));
 }
+document.getElementById('refresh').addEventListener('click', load);
 load();
 </script>
 </body>
